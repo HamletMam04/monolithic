@@ -8,7 +8,7 @@ log are notified of every change.
 Part 1 is a **monolith**: one Spring Boot application, one Maven module, one in-memory
 database, deployed as a single JAR.
 
-> **Status:** Step 2 — v1 code complete and runnable. Tests come in Step 3.
+> **Status:** Step 3 complete: v1 code plus 157 passing tests (unit, web and Cucumber acceptance).
 
 ## Tech stack
 
@@ -97,9 +97,25 @@ on macOS: `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
 - **H2 console:** `http://localhost:8080/h2-console`. Use JDBC URL `jdbc:h2:mem:orders`, user `sa` and
   an empty password.
 
+## Tests
+
+```bash
+mvn test        # 157 tests: JUnit 5 + Mockito unit/web tests and 31 Cucumber scenarios
+```
+
+| Report | Location |
+|---|---|
+| Test results | console, plus `target/surefire-reports/` |
+| Acceptance scenarios (HTML) | `target/cucumber-report.html` |
+| Code coverage (JaCoCo) | `target/site/jacoco/index.html` (98.8 % lines) |
+
+Feature files (plain-language specifications of the use cases) are in
+[src/test/resources/features](src/test/resources/features). The test strategy is described in
+[docs/architecture.md §6](docs/architecture.md#6-testing-strategy).
+
 ## Project roadmap
 
 1. **Design**: requirements, use cases, architecture, UML, patterns ✅
 2. **v1 code**: implementation, tagged `v1-initial` ✅
-3. **Tests** — JUnit 5 + Mockito unit tests, Cucumber acceptance tests
+3. **Tests**: JUnit 5 + Mockito unit tests, Cucumber acceptance tests ✅
 4. **Refactor** — improvements with a before/after refactoring summary

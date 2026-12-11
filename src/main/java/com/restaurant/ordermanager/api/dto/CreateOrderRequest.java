@@ -10,7 +10,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
-import java.util.Set;
 
 /**
  * JSON body of {@code POST /api/orders}. Validation here checks the <i>shape</i> of the request;
@@ -26,8 +25,7 @@ public record CreateOrderRequest(
     /** Converts the web DTO into the service-layer command. */
     public PlaceOrderCommand toCommand() {
         List<PlaceOrderCommand.Line> commandLines = lines.stream()
-                .map(l -> new PlaceOrderCommand.Line(l.menuItemId(), l.quantity(),
-                        l.addOns() == null ? Set.of() : l.addOns()))
+                .map(l -> new PlaceOrderCommand.Line(l.menuItemId(), l.quantity(), l.addOns()))
                 .toList();
         return new PlaceOrderCommand(tableNumber, customerName, pricingType, commandLines);
     }

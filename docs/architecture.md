@@ -222,9 +222,33 @@ is thrown before saving, the transaction rolls back and no event is published.
 
 ## 6. Testing strategy
 
-| Level | Tool | What is tested | Spring context? |
-|---|---|---|---|
-| Unit — domain | JUnit 5 | State transitions, decorator prices, each pricing strategy, builder validation, factory output, singleton uniqueness / thread-safety, publisher fan-out | No |
-| Unit — service | JUnit 5 + Mockito | `OrderService` orchestration with mocked repositories, resolver and publisher (e.g. "publisher is **not** called when the transition is illegal") | No |
-| Web slice | `@WebMvcTest` + MockMvc | JSON mapping, validation → 400, exception → status code | Partial |
-| Acceptance | Cucumber + `@SpringBootTest` | End-to-end use-case scenarios written in Gherkin, through the real HTTP API and H2 | Full |
+Run everything with `mvn test`: **157 tests** (126 JUnit tests + 31 Cucumber scenarios).
+Line coverage is 98.8 % (JaCoCo report: `target/site/jacoco/index.html`), and the Cucumber
+HTML report is written to `target/cucumber-report.html`.
+
+| Level | Tool | Test classes / files | What is tested | Spring context? |
+|---|---|---|---|---|
+| Unit: domain | JUnit 5 | `MenuItemFactoryTest`, `AddOnDecoratorTest`, `OrderStateTest`, `OrderTest`, `OrderBuilderTest`, `OrderNumberGeneratorTest`, `PricingStrategyTest`, `PricingStrategyResolverTest`, `OrderEventPublisherTest`, `ConcreteListenersTest` | One or more classes per pattern: factory output, decorator stacking, **all 20 cells** of the state transition table, builder validation, singleton uniqueness under 8 threads, each pricing rule including rounding and the BULK boundary, observer fan-out and failure isolation | No |
+| Unit: service | JUnit 5 + Mockito | `OrderServiceTest`, `MenuServiceTest`, `PlaceOrderCommandTest` | Facade orchestration with mocked repositories, publisher and log. For example: an illegal transition is **not** saved and **not** published, and an unknown item never reaches `save()` | No |
+| Web slice | `@WebMvcTest` + MockMvc + `@MockitoBean` | `OrderControllerTest`, `MenuControllerTest` | URL mapping, JSON in/out, DTO → command conversion, validation → 400, not found → 404, illegal transition → 409 | MVC only |
+| Acceptance | Cucumber + `@SpringBootTest(RANDOM_PORT)` | `menu.feature`, `place_order.feature`, `pricing.feature`, `order_lifecycle.feature` | Use cases UC-1 … UC-8 as Gherkin scenarios, sent over real HTTP to the full application with H2 | Full |
+
+### How the acceptance tests are wired
+
+- `CucumberTest` is a JUnit Platform `@Suite` that runs every `.feature` file in
+  `src/test/resources/features`, so `mvn test` runs them together with the unit tests.
+- `CucumberSpringConfiguration` starts the whole application once on a random port.
+- `RestaurantApi` is the scenario's HTTP client and memory (`@ScenarioScope`: a new instance per
+  scenario). Step classes in `acceptance.steps` share it within a scenario.
+- Scenarios never change the sample menu items. Each scenario that needs an unavailable item
+  creates its own, so scenarios are independent and can run in any order.
+
+### Bug found by the tests
+
+The first acceptance run showed that the description of a line with several add-ons changed
+between runs ("Burger + large + extra cheese" vs "Burger + extra cheese + large"). Jackson
+deserialised `addOns` into a `HashSet`, which has no defined iteration order, so the decorators
+were applied in a random order. Prices were unaffected, because addition doesn't depend on order.
+The fix normalises add-ons into an `EnumSet` (declaration order) in `PlaceOrderCommand.Line`.
+`PlaceOrderCommandTest` and the happy-hour scenario, which now sends the add-ons in reverse
+order, guard against regression.

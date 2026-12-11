@@ -7,6 +7,7 @@ was produced, and how the output was reviewed. Prompts are copied verbatim.
 |---|---|---|---|
 | 1 | 2026-12-10 | Step 1 — Design | `docs/` design documents + `README.md` |
 | 2 | 2026-12-10 | Step 2 — v1 code | Full Spring Boot application (`pom.xml`, `src/main/**`), `api-demo.http`, doc updates |
+| 3 | 2026-12-10 | Step 3 — Tests | JUnit 5 + Mockito unit/web tests, Cucumber features and steps, JaCoCo |
 
 ---
 
@@ -120,5 +121,52 @@ exercised with curl. Checked results:
 - Added `PlaceOrderCommand`, so `OrderService` does not depend on the API-layer DTO.
 - Added `ResourceNotFoundException` as a shared base class, giving one 404 handler.
 - Added `AvailabilityRequest` DTO.
+
+**My review / changes:** _(to fill in after review)_
+
+---
+
+## Entry #3 — Step 3: unit and acceptance tests
+
+**Date:** 2026-12-10
+**Tool / model:** Claude Code (Claude Opus 5.5), VS Code extension
+
+**Prompt (verbatim):**
+
+```text
+go to step 3 "include this prompt"
+```
+
+*(Context: entry #1 planned "write tests" as the step after v1, which was tagged `v1-initial`.)*
+
+**Files produced:**
+
+- `pom.xml`: added Cucumber 7 (`cucumber-java`, `cucumber-spring`,
+  `cucumber-junit-platform-engine`), `junit-platform-suite` and the JaCoCo coverage plugin
+- `src/test/java/.../TestData.java`: shared fixtures (menu items from the real factory)
+- Domain unit tests (10 classes), one or more per design pattern
+- Service tests with Mockito: `OrderServiceTest`, `MenuServiceTest`, `PlaceOrderCommandTest`
+- Web slice tests: `OrderControllerTest`, `MenuControllerTest` (`@WebMvcTest` + `@MockitoBean`)
+- Cucumber: `CucumberTest` (suite runner), `CucumberSpringConfiguration`, `RestaurantApi`
+  (scenario-scoped HTTP client), `steps/CommonSteps`, `MenuSteps`, `OrderSteps`, `LifecycleSteps`
+- `src/test/resources/features/`: `menu.feature`, `place_order.feature`, `pricing.feature`,
+  `order_lifecycle.feature` (31 scenarios)
+
+**Result:** 157 tests, 0 failures, stable over 3 consecutive runs. Line coverage is 98.8 %;
+`service` and most `domain` packages are at 100 %.
+
+**Verification done by the AI:** one expected total in a feature file was changed on purpose
+(29.00 → 28.00). The suite failed with `expected 28.00 but was 29.0`, which shows the scenarios
+really check the values. The change was then reverted.
+
+**Changes to production code made in this step:**
+
+1. **Bug fix:** add-on order was non-deterministic. JSON `addOns` became a `HashSet`, so
+   decorators were applied in random order, and the line description changed between runs
+   (prices were unaffected). `PlaceOrderCommand.Line` now normalises add-ons into an `EnumSet`.
+   Found by the first Cucumber run; a regression test was added.
+2. **Removed `OrderNumberGenerator.reset()`** (a test-only hook). Resetting a JVM-wide counter
+   while the Cucumber tests' database still holds orders could produce a duplicate order
+   number. The singleton test now checks "the next number is one higher" instead.
 
 **My review / changes:** _(to fill in after review)_

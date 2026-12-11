@@ -131,7 +131,6 @@ classDiagram
         -OrderNumberGenerator()
         +getInstance()$ OrderNumberGenerator
         +next() String
-        ~reset() void
     }
     class OrderStatus {
         <<enumeration>>

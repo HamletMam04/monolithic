@@ -36,9 +36,4 @@ public final class OrderNumberGenerator {
     public String next() {
         return "ORD-%04d".formatted(counter.incrementAndGet());
     }
-
-    /** Test support only (package-private): restarts numbering so tests are repeatable. */
-    void reset() {
-        counter.set(0);
-    }
 }
