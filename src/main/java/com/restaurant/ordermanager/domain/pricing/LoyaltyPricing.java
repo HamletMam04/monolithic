@@ -8,9 +8,7 @@ import java.util.List;
 
 /** <b>Strategy — Concrete Strategy:</b> 10 % off the whole order for loyal customers. */
 @Component
-public class LoyaltyPricing implements PricingStrategy {
-
-    private static final BigDecimal LOYALTY_RATE = new BigDecimal("0.10");
+public class LoyaltyPricing extends PercentageDiscountPricing {
 
     @Override
     public PricingType type() {
@@ -18,8 +16,13 @@ public class LoyaltyPricing implements PricingStrategy {
     }
 
     @Override
-    public PricingResult calculate(List<OrderLine> lines) {
-        BigDecimal subtotal = PricingStrategy.subtotalOf(lines);
-        return PricingResult.of(subtotal, subtotal.multiply(LOYALTY_RATE));
+    protected BigDecimal rate() {
+        return new BigDecimal("0.10");
+    }
+
+    /** Everything is discounted. */
+    @Override
+    protected BigDecimal discountableAmount(List<OrderLine> lines, BigDecimal subtotal) {
+        return subtotal;
     }
 }

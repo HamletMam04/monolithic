@@ -8,7 +8,7 @@ log are notified of every change.
 Part 1 is a **monolith**: one Spring Boot application, one Maven module, one in-memory
 database, deployed as a single JAR.
 
-> **Status:** Step 3 complete: v1 code plus 157 passing tests (unit, web and Cucumber acceptance).
+> **Status:** Step 4 complete: refactored code (`v2-refactored`), 10 design patterns, 171 passing tests.
 
 ## Tech stack
 
@@ -22,11 +22,12 @@ database, deployed as a single JAR.
 | Acceptance tests | Cucumber (Gherkin `.feature` files) |
 | Diagrams | Mermaid (rendered by GitHub / VS Code) |
 
-## Design patterns (9)
+## Design patterns (10)
 
 Builder · Factory Method · Singleton · Decorator · Facade · State · Strategy · Observer ·
-Repository. See [docs/design-patterns.md](docs/design-patterns.md) for where each one is and
-why it was chosen.
+Repository · Template Method (added during refactoring). See
+[docs/design-patterns.md](docs/design-patterns.md) for where each one is in the code, why it
+was chosen, and which tests cover it.
 
 ## Documentation
 
@@ -41,21 +42,22 @@ why it was chosen.
 | [Use-case diagram](docs/uml/use-case-diagram.md) | Actors and use cases |
 | [Design patterns](docs/design-patterns.md) | Pattern justification |
 | [Prompts log](docs/prompts.md) | AI prompts used in the project |
-| Refactoring summary | *Added in the refactoring step* |
+| [Refactoring summary](docs/refactoring.md) | Six refactorings with before / after / benefit and evidence |
 
-## Planned package structure
+## Package structure
 
 ```
 com.restaurant.ordermanager
 ├── OrderManagerApplication
 ├── api/                 Controller layer: MenuController, OrderController, dto/, error/
-├── service/             Service layer: OrderService «Facade», MenuService
+├── service/             Service layer: OrderService «Facade», MenuService, AfterCommitEventPublisher
 ├── domain/
 │   ├── menu/            MenuItem (+ MainDish, Drink, Dessert), MenuItemFactory «Factory»
+│   ├── Money            the one money rule (2 decimals, HALF_UP)
 │   ├── order/           Order, OrderLine, OrderBuilder «Builder», OrderNumberGenerator «Singleton»
 │   ├── order/state/     OrderState + 5 states «State»
 │   ├── order/addon/     OrderItemComponent, AddOnDecorator + 3 decorators «Decorator»
-│   ├── pricing/         PricingStrategy + 4 strategies, resolver «Strategy»
+│   ├── pricing/         PricingStrategy + 4 strategies, resolver «Strategy», PercentageDiscountPricing «Template Method»
 │   ├── notification/    OrderEventPublisher, OrderStatusListener + 3 listeners «Observer»
 │   ├── repository/      OrderRepository, MenuItemRepository «Repository» (interfaces)
 │   └── exception/       Domain exceptions
@@ -66,7 +68,7 @@ com.restaurant.ordermanager
 See [docs/architecture.md §2](docs/architecture.md#2-package-structure) for the full
 file-level tree, including tests.
 
-## Planned API
+## API
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -100,14 +102,14 @@ on macOS: `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
 ## Tests
 
 ```bash
-mvn test        # 157 tests: JUnit 5 + Mockito unit/web tests and 31 Cucumber scenarios
+mvn test        # 171 tests: JUnit 5 + Mockito unit/web/repository tests and 31 Cucumber scenarios
 ```
 
 | Report | Location |
 |---|---|
 | Test results | console, plus `target/surefire-reports/` |
 | Acceptance scenarios (HTML) | `target/cucumber-report.html` |
-| Code coverage (JaCoCo) | `target/site/jacoco/index.html` (98.8 % lines) |
+| Code coverage (JaCoCo) | `target/site/jacoco/index.html` (99.0 % lines) |
 
 Feature files (plain-language specifications of the use cases) are in
 [src/test/resources/features](src/test/resources/features). The test strategy is described in
@@ -118,4 +120,4 @@ Feature files (plain-language specifications of the use cases) are in
 1. **Design**: requirements, use cases, architecture, UML, patterns ✅
 2. **v1 code**: implementation, tagged `v1-initial` ✅
 3. **Tests**: JUnit 5 + Mockito unit tests, Cucumber acceptance tests ✅
-4. **Refactor** — improvements with a before/after refactoring summary
+4. **Refactor**: improvements with a before/after refactoring summary, tagged `v2-refactored` ✅

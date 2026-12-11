@@ -1,5 +1,6 @@
 package com.restaurant.ordermanager.domain.order;
 
+import com.restaurant.ordermanager.domain.Money;
 import com.restaurant.ordermanager.domain.exception.InvalidOrderException;
 import com.restaurant.ordermanager.domain.menu.MenuCategory;
 import com.restaurant.ordermanager.domain.order.addon.AddOn;
@@ -49,8 +50,11 @@ public class OrderLine {
     @Column(nullable = false)
     private int quantity;
 
-    /** Stored in its own table {@code order_line_add_ons}; a Set because an add-on applies once. */
-    @ElementCollection(fetch = FetchType.EAGER)
+    /**
+     * Stored in its own table {@code order_line_add_ons}; a Set because an add-on applies once.
+     * LAZY, but loaded in the same join as the lines (see {@code Order.lines}).
+     */
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "order_line_add_ons", joinColumns = @JoinColumn(name = "order_line_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "add_on", length = 30)
@@ -76,9 +80,9 @@ public class OrderLine {
         this.unitPrice = item.unitPrice();
     }
 
-    /** unit price x quantity. */
+    /** unit price x quantity, in cents. */
     public BigDecimal lineTotal() {
-        return unitPrice.multiply(BigDecimal.valueOf(quantity));
+        return Money.of(unitPrice.multiply(BigDecimal.valueOf(quantity)));
     }
 
     public Long getId() {

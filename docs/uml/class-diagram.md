@@ -57,6 +57,7 @@ classDiagram
         <<Builder>>
     }
     class PricingStrategyResolver
+    class AfterCommitEventPublisher
     class OrderEventPublisher {
         <<Subject>>
     }
@@ -68,7 +69,8 @@ classDiagram
     OrderService --> OrderRepository
     OrderService --> MenuItemRepository
     OrderService --> PricingStrategyResolver
-    OrderService --> OrderEventPublisher
+    OrderService --> AfterCommitEventPublisher
+    AfterCommitEventPublisher --> OrderEventPublisher : after commit
     OrderService ..> OrderBuilder : creates
     MenuService --> MenuItemRepository
     MenuService --> MenuItemFactory
@@ -161,6 +163,7 @@ classDiagram
         +getCategory()* MenuCategory
         +allowedAddOns()* Set~AddOn~
         +allows(AddOn) boolean
+        +toOrderItem(Collection~AddOn~) OrderItemComponent
         +setAvailable(boolean) void
     }
     class MainDish {
@@ -288,7 +291,7 @@ Prices: cheese +1.50, sauce +0.75, large +2.00. Example: Burger (9.00) + cheese 
 `new LargeSizeDecorator(new ExtraCheeseDecorator(new BaseOrderItem(burger)))` →
 description `"Burger + extra cheese + large"`, unit price `12.50`.
 
-## 6. Strategy — pricing
+## 6. Strategy (+ Template Method) — pricing
 
 ```mermaid
 classDiagram
@@ -304,9 +307,24 @@ classDiagram
         BigDecimal total
     }
     class StandardPricing
-    class HappyHourPricing
-    class LoyaltyPricing
-    class BulkOrderPricing
+    class PercentageDiscountPricing {
+        <<abstract>>
+        +calculate(List~OrderLine~) PricingResult
+        #rate()* BigDecimal
+        #discountableAmount(List~OrderLine~, BigDecimal)* BigDecimal
+    }
+    class HappyHourPricing {
+        #rate() BigDecimal
+        #discountableAmount() BigDecimal
+    }
+    class LoyaltyPricing {
+        #rate() BigDecimal
+        #discountableAmount() BigDecimal
+    }
+    class BulkOrderPricing {
+        #rate() BigDecimal
+        #discountableAmount() BigDecimal
+    }
     class PricingStrategyResolver {
         -EnumMap strategies
         +resolve(PricingType) PricingStrategy
@@ -320,12 +338,18 @@ classDiagram
     }
 
     PricingStrategy <|.. StandardPricing
-    PricingStrategy <|.. HappyHourPricing
-    PricingStrategy <|.. LoyaltyPricing
-    PricingStrategy <|.. BulkOrderPricing
+    PricingStrategy <|.. PercentageDiscountPricing
+    PercentageDiscountPricing <|-- HappyHourPricing
+    PercentageDiscountPricing <|-- LoyaltyPricing
+    PercentageDiscountPricing <|-- BulkOrderPricing
     PricingStrategy ..> PricingResult
     PricingStrategyResolver o-- PricingStrategy
 ```
+
+**Template Method (added in refactoring R3):** `PercentageDiscountPricing.calculate()` is
+`final` and fixes the algorithm: subtotal, then discountable amount × `rate()`, rounded via
+`Money`. The three discount strategies override only `rate()` and `discountableAmount()`.
+`StandardPricing` has no discount, so it implements `PricingStrategy` directly.
 
 ## 7. Observer — status notifications
 
@@ -364,6 +388,10 @@ classDiagram
         +forOrder(Long) List~String~
     }
 
+    class AfterCommitEventPublisher {
+        +publish(OrderStatusChangedEvent) void
+    }
+    AfterCommitEventPublisher --> OrderEventPublisher : publish() in afterCommit()
     OrderEventPublisher o-- "0..*" OrderStatusListener
     OrderStatusListener <|.. KitchenDisplayListener
     OrderStatusListener <|.. CustomerNotificationListener

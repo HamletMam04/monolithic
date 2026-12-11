@@ -1,5 +1,6 @@
 package com.restaurant.ordermanager.domain.menu;
 
+import com.restaurant.ordermanager.domain.exception.InvalidMenuItemException;
 import com.restaurant.ordermanager.domain.order.addon.AddOn;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,21 +62,21 @@ class MenuItemFactoryTest {
     @ValueSource(strings = {"0", "-1.00"})
     void rejectsNonPositivePrice(String price) {
         assertThatThrownBy(() -> factory.create(MenuCategory.MAIN, "Soup", new BigDecimal(price)))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidMenuItemException.class)
                 .hasMessageContaining("price");
     }
 
     @Test
     void rejectsBlankName() {
         assertThatThrownBy(() -> factory.create(MenuCategory.MAIN, " ", BigDecimal.ONE))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidMenuItemException.class)
                 .hasMessageContaining("name");
     }
 
     @Test
     void rejectsMissingCategory() {
         assertThatThrownBy(() -> factory.create(null, "Soup", BigDecimal.ONE))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InvalidMenuItemException.class)
                 .hasMessageContaining("category");
     }
 }

@@ -1,5 +1,6 @@
 package com.restaurant.ordermanager.domain.pricing;
 
+import com.restaurant.ordermanager.domain.Money;
 import com.restaurant.ordermanager.domain.order.OrderLine;
 
 import java.math.BigDecimal;
@@ -23,8 +24,6 @@ public interface PricingStrategy {
 
     /** Shared helper: sum of all line totals. */
     static BigDecimal subtotalOf(List<OrderLine> lines) {
-        return lines.stream()
-                .map(OrderLine::lineTotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return Money.sum(lines.stream().map(OrderLine::lineTotal));
     }
 }

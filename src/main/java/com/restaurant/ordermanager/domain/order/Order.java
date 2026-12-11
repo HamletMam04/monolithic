@@ -76,10 +76,12 @@ public class Order {
 
     /**
      * cascade = ALL: saving/deleting the order saves/deletes its lines.
-     * EAGER: lines are always needed when an order is shown.
+     * LAZY: Hibernate does not load lines on its own. The repository queries load them together
+     * with the order in one SQL join ({@code @EntityGraph} in the persistence layer). v1 used EAGER,
+     * which cost one extra query per order (the "N+1 problem", fixed in refactoring R6).
      * {@code @OrderColumn} keeps the lines in the order the waiter entered them.
      */
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "order_id", nullable = false)
     @OrderColumn(name = "line_position")
     private List<OrderLine> lines = new ArrayList<>();

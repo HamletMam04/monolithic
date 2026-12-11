@@ -1,9 +1,10 @@
 package com.restaurant.ordermanager.domain.menu;
 
+import com.restaurant.ordermanager.domain.Money;
+import com.restaurant.ordermanager.domain.exception.InvalidMenuItemException;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 /**
  * <b>Design pattern: Factory (Factory Method).</b>
@@ -24,16 +25,16 @@ public class MenuItemFactory {
 
     public MenuItem create(MenuCategory category, String name, BigDecimal basePrice) {
         if (category == null) {
-            throw new IllegalArgumentException("Menu category is required");
+            throw new InvalidMenuItemException("Menu category is required");
         }
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Menu item name is required");
+            throw new InvalidMenuItemException("Menu item name is required");
         }
         if (basePrice == null || basePrice.signum() <= 0) {
-            throw new IllegalArgumentException("Menu item price must be greater than 0");
+            throw new InvalidMenuItemException("Menu item price must be greater than 0");
         }
         String cleanName = name.trim();
-        BigDecimal price = basePrice.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal price = Money.of(basePrice);
 
         // A switch over an enum must cover every constant, so the compiler reminds us
         // to update this method when a new category is added.

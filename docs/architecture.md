@@ -77,11 +77,13 @@ src/main/java/com/restaurant/ordermanager/
 ├── service/                                  ── SERVICE LAYER
 │   ├── OrderService.java                     «Facade» for all order use cases
 │   ├── PlaceOrderCommand.java                service-layer input (keeps service independent of api DTOs)
+│   ├── AfterCommitEventPublisher.java        sends events only after the DB commit (R1)
 │   └── MenuService.java                      menu use cases (uses MenuItemFactory)
 │
 ├── domain/                                   ── DOMAIN LAYER
+│   ├── Money.java                            the one money rule: 2 decimals, HALF_UP (R2)
 │   ├── menu/
-│   │   ├── MenuItem.java                     abstract @Entity (single-table inheritance)
+│   │   ├── MenuItem.java                     abstract @Entity; toOrderItem() checks rules + decorates (R5)
 │   │   ├── MainDish.java / Drink.java / Dessert.java
 │   │   ├── MenuCategory.java                 enum MAIN, DRINK, DESSERT
 │   │   └── MenuItemFactory.java              «Factory Method»
@@ -102,11 +104,12 @@ src/main/java/com/restaurant/ordermanager/
 │   │   ├── AddOnDecorator.java               abstract decorator
 │   │   ├── ExtraCheeseDecorator.java, ExtraSauceDecorator.java, LargeSizeDecorator.java
 │   │   └── AddOn.java                        enum; each constant knows how to decorate
-│   ├── pricing/                              «Strategy»
+│   ├── pricing/                              «Strategy» + «Template Method»
 │   │   ├── PricingStrategy.java              interface
+│   │   ├── PercentageDiscountPricing.java    abstract template: final calculate() (R3)
 │   │   ├── PricingResult.java                record(subtotal, discount, total)
-│   │   ├── StandardPricing.java, HappyHourPricing.java,
-│   │   │   LoyaltyPricing.java, BulkOrderPricing.java
+│   │   ├── StandardPricing.java              implements PricingStrategy directly
+│   │   ├── HappyHourPricing.java, LoyaltyPricing.java, BulkOrderPricing.java   extend the template
 │   │   ├── PricingType.java                  enum STANDARD, HAPPY_HOUR, LOYALTY, BULK
 │   │   └── PricingStrategyResolver.java      picks the strategy for a PricingType
 │   ├── notification/                         «Observer»
@@ -123,11 +126,12 @@ src/main/java/com/restaurant/ordermanager/
 │   └── exception/
 │       ├── ResourceNotFoundException.java    base class → one 404 handler
 │       ├── OrderNotFoundException.java, MenuItemNotFoundException.java
-│       ├── InvalidOrderException.java
-│       └── InvalidStateTransitionException.java
+│       ├── BusinessRuleException.java        base class → one 400 handler (R4)
+│       ├── InvalidOrderException.java, InvalidMenuItemException.java
+│       └── InvalidStateTransitionException.java   → 409
 │
 ├── persistence/                              ── REPOSITORY LAYER (implementations)
-│   ├── SpringDataOrderJpaRepository.java     extends JpaRepository<Order, Long>
+│   ├── SpringDataOrderJpaRepository.java     extends JpaRepository<Order, Long>; @EntityGraph queries (R6)
 │   ├── SpringDataMenuItemJpaRepository.java
 │   ├── JpaOrderRepository.java               implements domain OrderRepository
 │   └── JpaMenuItemRepository.java            implements domain MenuItemRepository
@@ -138,12 +142,15 @@ src/main/java/com/restaurant/ordermanager/
 src/main/resources/application.yml            H2 + JPA settings
 
 src/test/java/com/restaurant/ordermanager/
-├── domain/…                                  pure unit tests (no Spring)
-├── service/OrderServiceTest.java             Mockito: mocks repositories + publisher
+├── TestData.java                             shared fixtures
+├── domain/…                                  pure unit tests (no Spring), one or more per pattern
+├── service/…                                 Mockito tests of the facade; AfterCommitEventPublisherTest (real transactions)
+├── persistence/JpaOrderRepositoryTest.java   @DataJpaTest; asserts 1 SQL query per list (R6)
 ├── api/…                                     @WebMvcTest controller slice tests
 └── acceptance/
     ├── CucumberTest.java                     JUnit Platform suite runner
-    ├── CucumberSpringConfig.java             @CucumberContextConfiguration + @SpringBootTest
+    ├── CucumberSpringConfiguration.java      @CucumberContextConfiguration + @SpringBootTest
+    ├── RestaurantApi.java                    scenario-scoped HTTP client
     └── steps/…                               step definitions
 src/test/resources/features/
     ├── menu.feature
@@ -152,7 +159,7 @@ src/test/resources/features/
     └── pricing.feature
 ```
 
-## 3. REST API (planned)
+## 3. REST API
 
 | Method & path | Use case | Success | Errors |
 |---|---|---|---|
@@ -173,63 +180,78 @@ maps 1-to-1 to a method on `OrderState`. The client expresses an *intent* ("star
 and the State pattern decides whether it is legal. A generic "set status" endpoint would push the
 transition rules into the controller or service.
 
-## 4. Request-to-response flow: `POST /api/orders`
+## 4. Request-to-response flow: `POST /api/orders` (final, refactored code)
 
 The detailed sequence diagram is in [uml/sequence-place-order.md](uml/sequence-place-order.md).
-Step by step:
+Step by step, with the class that does each step:
 
-1. **HTTP → Controller.** Spring deserialises the JSON body into a `CreateOrderRequest` record.
-   `@Valid` triggers Bean Validation (table number range, non-empty lines, quantity ≥ 1).
-   Failure → `MethodArgumentNotValidException` → `GlobalExceptionHandler` → **400**.
-2. **Controller → Service.** `OrderController` calls
-   `orderService.placeOrder(request.toCommand())`. The DTO is converted into a service-layer
-   `PlaceOrderCommand` so the service never depends on the API layer above it.
-   The controller knows nothing else.
-3. **Service (Facade) orchestrates**, inside one `@Transactional` method:
-   1. For each line: `menuItemRepository.findById(id)` → **404** if missing;
-      `menuItem.isAvailable()` → **400** if not.
-   2. For each requested add-on: `menuItem.allows(addOn)` → **400** if not; then
-      `component = addOn.decorate(component)` builds the decorator chain
-      (`BaseOrderItem` → `ExtraCheeseDecorator` → `LargeSizeDecorator` …).
-   3. `pricingStrategyResolver.resolve(pricingType)` returns a `PricingStrategy`.
-   4. `new OrderBuilder().table(n).customer(name).line(component, qty)….pricing(strategy).build()`
-      validates the order, gets the next number from `OrderNumberGenerator.getInstance()`,
-      sets the initial state `PLACED`, and asks the strategy for subtotal/discount/total.
-   5. `orderRepository.save(order)` → `JpaOrderRepository` → Spring Data → H2.
-   6. `orderEventPublisher.publish(new OrderStatusChangedEvent(…, null → PLACED))` calls every
-      subscribed `OrderStatusListener`.
-4. **Service → Controller.** The saved `Order` is returned; the controller maps it to an
-   `OrderResponse` DTO (entities are never serialised directly — avoids lazy-loading issues and
-   keeps the API contract stable).
-5. **Controller → HTTP.** `ResponseEntity.created(uri).body(response)` → **201** + JSON.
+1. **HTTP → Controller** (`OrderController.placeOrder`). Spring deserialises the JSON body into a
+   `CreateOrderRequest` record. `@Valid` runs Bean Validation (table 1–50, non-empty lines,
+   quantity ≥ 1). On failure, `MethodArgumentNotValidException` → `GlobalExceptionHandler`
+   returns **400** with every invalid field listed.
+2. **Controller → Service.** The controller calls `orderService.placeOrder(request.toCommand())`.
+   The DTO becomes a service-layer `PlaceOrderCommand`, whose `Line` normalises add-ons into an
+   `EnumSet` (fixed order), so the service never depends on the API layer.
+3. **Service (Facade) orchestrates**, inside one `@Transactional` method (`OrderService.placeOrder`):
+   1. `pricingStrategyResolver.resolve(pricingType)` picks the **Strategy** (`null` → STANDARD).
+   2. A new **Builder** is started: `new OrderBuilder().table(n).customer(name).pricing(strategy)`.
+   3. For each line: `menuItemRepository.findById(id)` (**Repository**) → **404** if missing. Then
+      `menuItem.toOrderItem(addOns)` checks availability and allowed add-ons (→ **400**
+      `InvalidOrderException`) and wraps the item in one **Decorator** per add-on. The decorated
+      item is added with `builder.line(item, quantity)`, which freezes its description and unit
+      price into an `OrderLine`.
+   4. `builder.build()` validates the order, asks the strategy for subtotal/discount/total (the
+      discount strategies share the **Template Method** in `PercentageDiscountPricing`, and all
+      rounding goes through `Money`), takes the next number from the **Singleton**
+      `OrderNumberGenerator`, and creates the `Order` in status `PLACED` (**State**).
+   5. `orderRepository.save(order)` → `JpaOrderRepository` → Spring Data → `INSERT` into H2.
+   6. `AfterCommitEventPublisher.publish(event)` *registers* the "order placed" event; nothing is
+      sent yet.
+4. **Commit.** When `placeOrder` returns, Spring's transaction proxy commits. Only then does
+   the `afterCommit()` callback run `OrderEventPublisher.publish` (**Observer** subject), which calls
+   `KitchenDisplayListener`, `CustomerNotificationListener` and `AuditLogListener`. If the
+   transaction rolled back instead, the event is discarded.
+5. **Service → Controller.** The saved `Order` is returned. `OrderResponse.from(order)` maps it to a
+   DTO. Entities are never serialised directly, which keeps the API contract stable and avoids
+   lazy-loading surprises (`open-in-view` is off).
+6. **Controller → HTTP.** `ResponseEntity.created(location).body(response)` → **201 Created**,
+   a `Location: /api/orders/{id}` header, and the JSON body.
 
-Status changes (`/start-preparing` etc.) follow the same path, except step 3 becomes:
-load order → `order.startPreparing()` (asks its `OrderState` for the next status) → save →
-publish. All four transitions share one private `OrderService.changeStatus(id, action)` method.
-An illegal transition throws `InvalidStateTransitionException` → **409**; because the exception
-is thrown before saving, the transaction rolls back and no event is published.
+**Status changes** (`POST /api/orders/{id}/start-preparing`, `/mark-ready`, `/serve`, `/cancel`)
+all go through one private method, `OrderService.changeStatus(id, action)`:
+
+1. `orderRepository.findById(id)` loads the order, its lines and add-ons in **one SQL query**
+   (`@EntityGraph`), or returns **404**.
+2. `order.startPreparing()` (etc.) asks the current `OrderState` object for the next status. An
+   illegal action throws `InvalidStateTransitionException` → **409**. Nothing is saved, the
+   transaction rolls back, and no event is ever published.
+3. `save` → the `UPDATE` happens at commit, then the after-commit event, then **200** with the order.
+
+**Reads** (`GET /api/orders`, `?status=`, `/{id}`) run in read-only transactions. Each is a single
+query thanks to the entity graphs (refactoring R6).
 
 ## 5. Cross-cutting concerns
 
 | Concern | Approach |
 |---|---|
 | Validation | Bean Validation on DTOs (shape); domain checks in `OrderBuilder`, `MenuItem`, `OrderState` (business rules). |
-| Errors | Domain throws specific exceptions; `GlobalExceptionHandler` maps them to HTTP status + `ErrorResponse`. |
-| Transactions | `@Transactional` on service methods (one use case = one transaction). |
+| Errors | Domain throws specific exceptions (`BusinessRuleException` → 400, `ResourceNotFoundException` → 404, `InvalidStateTransitionException` → 409); `GlobalExceptionHandler` is the only place that maps them to HTTP status + `ErrorResponse`. Unexpected exceptions stay 500. |
+| Transactions | `@Transactional` on service methods (one use case = one transaction). Notifications are sent only after commit (`AfterCommitEventPublisher`). |
 | Logging | SLF4J; `AuditLogListener` logs every status change. |
-| Money | `BigDecimal`, scale 2, `RoundingMode.HALF_UP`. |
+| Money | `BigDecimal`, scale 2, `RoundingMode.HALF_UP`, defined once in `domain/Money.java`. |
 | Configuration | `application.yml`: H2 in-memory URL, `spring.jpa.hibernate.ddl-auto=create-drop`, H2 console enabled for demos. |
 
 ## 6. Testing strategy
 
-Run everything with `mvn test`: **157 tests** (126 JUnit tests + 31 Cucumber scenarios).
-Line coverage is 98.8 % (JaCoCo report: `target/site/jacoco/index.html`), and the Cucumber
+Run everything with `mvn test`: **171 tests** (140 JUnit tests + 31 Cucumber scenarios).
+Line coverage is 99.0 % (JaCoCo report: `target/site/jacoco/index.html`), and the Cucumber
 HTML report is written to `target/cucumber-report.html`.
 
 | Level | Tool | Test classes / files | What is tested | Spring context? |
 |---|---|---|---|---|
-| Unit: domain | JUnit 5 | `MenuItemFactoryTest`, `AddOnDecoratorTest`, `OrderStateTest`, `OrderTest`, `OrderBuilderTest`, `OrderNumberGeneratorTest`, `PricingStrategyTest`, `PricingStrategyResolverTest`, `OrderEventPublisherTest`, `ConcreteListenersTest` | One or more classes per pattern: factory output, decorator stacking, **all 20 cells** of the state transition table, builder validation, singleton uniqueness under 8 threads, each pricing rule including rounding and the BULK boundary, observer fan-out and failure isolation | No |
-| Unit: service | JUnit 5 + Mockito | `OrderServiceTest`, `MenuServiceTest`, `PlaceOrderCommandTest` | Facade orchestration with mocked repositories, publisher and log. For example: an illegal transition is **not** saved and **not** published, and an unknown item never reaches `save()` | No |
+| Unit: domain | JUnit 5 | `MoneyTest`, `MenuItemFactoryTest`, `MenuItemTest`, `AddOnDecoratorTest`, `OrderStateTest`, `OrderTest`, `OrderBuilderTest`, `OrderNumberGeneratorTest`, `PricingStrategyTest`, `PricingStrategyResolverTest`, `OrderEventPublisherTest`, `ConcreteListenersTest` | One or more classes per pattern: factory output, decorator stacking, **all 20 cells** of the state transition table, builder validation, singleton uniqueness under 8 threads, each pricing rule including rounding and the BULK boundary, observer fan-out and failure isolation | No |
+| Unit: service | JUnit 5 + Mockito | `OrderServiceTest`, `MenuServiceTest`, `PlaceOrderCommandTest`, `AfterCommitEventPublisherTest` (real Spring transactions) | Facade orchestration with mocked repositories, publisher and log. For example: an illegal transition is **not** saved and **not** published, and an unknown item never reaches `save()` | No |
+| Repository | `@DataJpaTest` + Hibernate statistics | `JpaOrderRepositoryTest` | Queries against a real embedded H2; listing/finding orders issues exactly **one** SQL statement | JPA only |
 | Web slice | `@WebMvcTest` + MockMvc + `@MockitoBean` | `OrderControllerTest`, `MenuControllerTest` | URL mapping, JSON in/out, DTO → command conversion, validation → 400, not found → 404, illegal transition → 409 | MVC only |
 | Acceptance | Cucumber + `@SpringBootTest(RANDOM_PORT)` | `menu.feature`, `place_order.feature`, `pricing.feature`, `order_lifecycle.feature` | Use cases UC-1 … UC-8 as Gherkin scenarios, sent over real HTTP to the full application with H2 | Full |
 

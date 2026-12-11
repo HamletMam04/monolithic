@@ -1,12 +1,15 @@
 package com.restaurant.ordermanager.domain.pricing;
 
+import com.restaurant.ordermanager.domain.Money;
 import com.restaurant.ordermanager.domain.order.OrderLine;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.List;
 
-/** <b>Strategy — Concrete Strategy:</b> no discount. */
+/**
+ * <b>Strategy — Concrete Strategy:</b> no discount. It implements {@link PricingStrategy}
+ * directly: it has no rate, so the percentage template would add nothing.
+ */
 @Component
 public class StandardPricing implements PricingStrategy {
 
@@ -17,6 +20,6 @@ public class StandardPricing implements PricingStrategy {
 
     @Override
     public PricingResult calculate(List<OrderLine> lines) {
-        return PricingResult.of(PricingStrategy.subtotalOf(lines), BigDecimal.ZERO);
+        return PricingResult.of(PricingStrategy.subtotalOf(lines), Money.ZERO);
     }
 }

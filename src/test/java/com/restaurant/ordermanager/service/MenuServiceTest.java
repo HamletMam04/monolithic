@@ -1,6 +1,7 @@
 package com.restaurant.ordermanager.service;
 
 import com.restaurant.ordermanager.TestData;
+import com.restaurant.ordermanager.domain.exception.InvalidMenuItemException;
 import com.restaurant.ordermanager.domain.exception.MenuItemNotFoundException;
 import com.restaurant.ordermanager.domain.menu.Drink;
 import com.restaurant.ordermanager.domain.menu.MenuCategory;
@@ -53,7 +54,7 @@ class MenuServiceTest {
     @Test
     void invalidItemIsNotSaved() {
         assertThatThrownBy(() -> menuService.addMenuItem(MenuCategory.DRINK, "", BigDecimal.ONE))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidMenuItemException.class);
 
         verify(menuItemRepository, never()).save(any());
     }

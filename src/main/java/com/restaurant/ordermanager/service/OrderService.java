@@ -1,17 +1,13 @@
 package com.restaurant.ordermanager.service;
 
-import com.restaurant.ordermanager.domain.exception.InvalidOrderException;
 import com.restaurant.ordermanager.domain.exception.MenuItemNotFoundException;
 import com.restaurant.ordermanager.domain.exception.OrderNotFoundException;
 import com.restaurant.ordermanager.domain.menu.MenuItem;
 import com.restaurant.ordermanager.domain.notification.NotificationLog;
-import com.restaurant.ordermanager.domain.notification.OrderEventPublisher;
 import com.restaurant.ordermanager.domain.notification.OrderStatusChangedEvent;
 import com.restaurant.ordermanager.domain.order.Order;
 import com.restaurant.ordermanager.domain.order.OrderBuilder;
 import com.restaurant.ordermanager.domain.order.OrderStatus;
-import com.restaurant.ordermanager.domain.order.addon.AddOn;
-import com.restaurant.ordermanager.domain.order.addon.BaseOrderItem;
 import com.restaurant.ordermanager.domain.order.addon.OrderItemComponent;
 import com.restaurant.ordermanager.domain.repository.MenuItemRepository;
 import com.restaurant.ordermanager.domain.repository.OrderRepository;
@@ -32,7 +28,9 @@ import java.util.function.Consumer;
  * about the subsystems.
  *
  * <p>Each public method is one use case and one database transaction ({@code @Transactional}):
- * if anything throws, all database changes in that method are rolled back.
+ * if anything throws, all database changes in that method are rolled back. Notifications go
+ * through {@link AfterCommitEventPublisher}, so observers only hear about changes that were
+ * actually committed.
  */
 @Service
 public class OrderService {
@@ -40,14 +38,14 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final MenuItemRepository menuItemRepository;
     private final PricingStrategyResolver pricingStrategyResolver;
-    private final OrderEventPublisher eventPublisher;
+    private final AfterCommitEventPublisher eventPublisher;
     private final NotificationLog notificationLog;
 
     // Constructor injection: dependencies are explicit, final, and easy to replace with mocks.
     public OrderService(OrderRepository orderRepository,
                         MenuItemRepository menuItemRepository,
                         PricingStrategyResolver pricingStrategyResolver,
-                        OrderEventPublisher eventPublisher,
+                        AfterCommitEventPublisher eventPublisher,
                         NotificationLog notificationLog) {
         this.orderRepository = orderRepository;
         this.menuItemRepository = menuItemRepository;
@@ -74,23 +72,11 @@ public class OrderService {
         return saved;
     }
 
-    /** Loads the menu item, checks it can be ordered, and wraps it in one decorator per add-on. */
+    /** Loads the menu item; the item itself checks the rules and builds the decorator chain. */
     private OrderItemComponent toOrderItem(PlaceOrderCommand.Line line) {
         MenuItem menuItem = menuItemRepository.findById(line.menuItemId())
                 .orElseThrow(() -> new MenuItemNotFoundException(line.menuItemId()));
-        if (!menuItem.isAvailable()) {
-            throw new InvalidOrderException("Menu item '" + menuItem.getName() + "' is not available");
-        }
-
-        OrderItemComponent item = new BaseOrderItem(menuItem);
-        for (AddOn addOn : line.addOns()) {
-            if (!menuItem.allows(addOn)) {
-                throw new InvalidOrderException(
-                        "Add-on " + addOn + " is not allowed for '" + menuItem.getName() + "'");
-            }
-            item = addOn.decorate(item);   // each decorator wraps the previous object
-        }
-        return item;
+        return menuItem.toOrderItem(line.addOns());
     }
 
     // ---- UC-8: queries -------------------------------------------------------------------------
@@ -136,8 +122,8 @@ public class OrderService {
 
     /**
      * Shared steps of every transition: load, apply the action (the order's State object decides
-     * whether it is allowed), save, notify. If the action throws
-     * {@code InvalidStateTransitionException}, nothing is saved and nobody is notified.
+     * whether it is allowed), save, and schedule the notification for after the commit. If the
+     * action throws {@code InvalidStateTransitionException}, nothing is saved and nobody is notified.
      */
     private Order changeStatus(Long id, Consumer<Order> action) {
         Order order = getOrder(id);

@@ -7,7 +7,6 @@ import com.restaurant.ordermanager.domain.exception.MenuItemNotFoundException;
 import com.restaurant.ordermanager.domain.exception.OrderNotFoundException;
 import com.restaurant.ordermanager.domain.menu.MenuItem;
 import com.restaurant.ordermanager.domain.notification.NotificationLog;
-import com.restaurant.ordermanager.domain.notification.OrderEventPublisher;
 import com.restaurant.ordermanager.domain.notification.OrderStatusChangedEvent;
 import com.restaurant.ordermanager.domain.order.Order;
 import com.restaurant.ordermanager.domain.order.OrderStatus;
@@ -58,7 +57,7 @@ class OrderServiceTest {
     @Mock
     private MenuItemRepository menuItemRepository;
     @Mock
-    private OrderEventPublisher eventPublisher;
+    private AfterCommitEventPublisher eventPublisher;
     @Mock
     private NotificationLog notificationLog;
 

@@ -8,6 +8,7 @@ was produced, and how the output was reviewed. Prompts are copied verbatim.
 | 1 | 2026-12-10 | Step 1 — Design | `docs/` design documents + `README.md` |
 | 2 | 2026-12-10 | Step 2 — v1 code | Full Spring Boot application (`pom.xml`, `src/main/**`), `api-demo.http`, doc updates |
 | 3 | 2026-12-10 | Step 3 — Tests | JUnit 5 + Mockito unit/web tests, Cucumber features and steps, JaCoCo |
+| 4 | 2026-12-11 | Step 4 — Refactor | Six refactorings (R1–R6), `docs/refactoring.md`, docs updated to the final code |
 
 ---
 
@@ -168,5 +169,63 @@ really check the values. The change was then reverted.
 2. **Removed `OrderNumberGenerator.reset()`** (a test-only hook). Resetting a JVM-wide counter
    while the Cucumber tests' database still holds orders could produce a duplicate order
    number. The singleton test now checks "the next number is one higher" instead.
+
+**My review / changes:** _(to fill in after review)_
+
+---
+
+## Entry #4 — Step 4: refactor and document before/after
+
+**Date:** 2026-12-11
+**Tool / model:** Claude Code (Claude Opus 5.5), VS Code extension
+
+**Prompt (verbatim):**
+
+```text
+go to step 4 include this prompt
+```
+
+*(Context: entry #1 planned "refactor and document before/after" as the last step. The starting
+point was the tested v1, tag `v1-tested`.)*
+
+**What the AI did:**
+
+1. Reviewed v1 for correctness, duplication, misplaced responsibilities and performance, and
+   picked six refactorings (R1–R6).
+2. Measured the baseline for R6 before changing anything: listing 3 orders ran 4 SQL statements.
+3. Applied the refactorings while keeping the 157 existing tests green, then added 14 tests that
+   prove each improvement.
+4. Re-measured (1 SQL statement), and re-ran the full API smoke test: same totals, status codes
+   and messages as v1.
+5. Updated the docs so they describe the final code.
+
+**Refactorings** (details in [refactoring.md](refactoring.md)):
+
+| # | Change |
+|---|---|
+| R1 | `AfterCommitEventPublisher`: notifications are sent only after the DB commit |
+| R2 | `domain/Money`: the one money rounding rule |
+| R3 | `PercentageDiscountPricing`: Template Method for the 3 discount strategies (10th pattern) |
+| R4 | `BusinessRuleException` / `InvalidMenuItemException`: no more blanket `IllegalArgumentException` → 400 |
+| R5 | `MenuItem.toOrderItem()`: ordering rules moved from `OrderService` into the menu item |
+| R6 | LAZY collections + `@EntityGraph`: listing orders goes from N + 1 queries to 1 |
+
+**New tests:** `MoneyTest`, `MenuItemTest`, `AfterCommitEventPublisherTest` (real Spring
+transactions: commit / rollback / no transaction), `JpaOrderRepositoryTest` (`@DataJpaTest`,
+counts SQL statements with Hibernate statistics).
+
+**Result:** 171 tests, 0 failures; line coverage 99.0 %; 10 design patterns.
+
+**Docs updated:** `refactoring.md` (new), `design-patterns.md` (now links each pattern to its
+file and tests), `architecture.md` (§4 final request-to-response flow, package tree, testing),
+`uml/class-diagram.md`, `uml/sequence-place-order.md`, `README.md`.
+
+**Corrections the AI made to its own output during this step:**
+
+- The first draft of `refactoring.md` claimed the rounding rule was copied "six" times. A check
+  against `v1-tested` found 3 copies in 2 classes, and the text was corrected.
+- The first draft of the sequence diagram showed the commit happening after the controller
+  received the order. It was corrected: Spring commits, and runs `afterCommit()`, before the
+  service call returns.
 
 **My review / changes:** _(to fill in after review)_

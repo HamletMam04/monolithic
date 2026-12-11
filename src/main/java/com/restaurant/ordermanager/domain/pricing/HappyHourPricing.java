@@ -1,5 +1,6 @@
 package com.restaurant.ordermanager.domain.pricing;
 
+import com.restaurant.ordermanager.domain.Money;
 import com.restaurant.ordermanager.domain.menu.MenuCategory;
 import com.restaurant.ordermanager.domain.order.OrderLine;
 import org.springframework.stereotype.Component;
@@ -9,9 +10,7 @@ import java.util.List;
 
 /** <b>Strategy — Concrete Strategy:</b> 20 % off drinks only; food is full price. */
 @Component
-public class HappyHourPricing implements PricingStrategy {
-
-    private static final BigDecimal DRINK_DISCOUNT_RATE = new BigDecimal("0.20");
+public class HappyHourPricing extends PercentageDiscountPricing {
 
     @Override
     public PricingType type() {
@@ -19,12 +18,15 @@ public class HappyHourPricing implements PricingStrategy {
     }
 
     @Override
-    public PricingResult calculate(List<OrderLine> lines) {
-        BigDecimal drinksTotal = lines.stream()
+    protected BigDecimal rate() {
+        return new BigDecimal("0.20");
+    }
+
+    /** Only the drink lines are discounted. */
+    @Override
+    protected BigDecimal discountableAmount(List<OrderLine> lines, BigDecimal subtotal) {
+        return Money.sum(lines.stream()
                 .filter(line -> line.getCategory() == MenuCategory.DRINK)
-                .map(OrderLine::lineTotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal discount = drinksTotal.multiply(DRINK_DISCOUNT_RATE);
-        return PricingResult.of(PricingStrategy.subtotalOf(lines), discount);
+                .map(OrderLine::lineTotal));
     }
 }

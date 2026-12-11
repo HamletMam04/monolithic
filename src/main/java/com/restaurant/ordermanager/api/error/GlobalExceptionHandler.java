@@ -1,6 +1,6 @@
 package com.restaurant.ordermanager.api.error;
 
-import com.restaurant.ordermanager.domain.exception.InvalidOrderException;
+import com.restaurant.ordermanager.domain.exception.BusinessRuleException;
 import com.restaurant.ordermanager.domain.exception.InvalidStateTransitionException;
 import com.restaurant.ordermanager.domain.exception.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,9 +36,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, e.getMessage(), request);
     }
 
-    /** Business-rule violation (unavailable item, add-on not allowed, invalid menu data) -> 400. */
-    @ExceptionHandler({InvalidOrderException.class, IllegalArgumentException.class})
-    public ResponseEntity<ErrorResponse> handleBadRequest(RuntimeException e, HttpServletRequest request) {
+    /**
+     * Business-rule violation (unavailable item, add-on not allowed, invalid menu data) -> 400.
+     * Only domain exceptions are mapped here; an unexpected {@code IllegalArgumentException} from
+     * a bug stays a 500, so it is not blamed on the client.
+     */
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(BusinessRuleException e, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, e.getMessage(), request);
     }
 
