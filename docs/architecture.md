@@ -31,7 +31,7 @@ flowchart TB
 |---|---|
 | Separation of concerns | HTTP details (status codes, JSON) never leak into business rules, and SQL never leaks into controllers. |
 | Testability | The domain is plain Java: state transitions, pricing and decorators can be unit tested without starting Spring or a database. |
-| Simplicity | A monolith with layers is the simplest architecture that satisfies the requirements; it is also the natural starting point before splitting into services in Part 2. |
+| Simplicity | A monolith with layers is the simplest architecture that satisfies the requirements: one process, one deployment, one database, and no network calls between components. |
 | Examinability | Each design pattern lives in an obvious package, so it is easy to point at. |
 
 ### Layer rules

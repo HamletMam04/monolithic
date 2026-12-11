@@ -99,5 +99,5 @@ IDs are referenced from use cases ([use-cases.md](use-cases.md)) and the design-
 - H2 is in-memory: data is lost on restart. This is acceptable for a demonstrator.
 - The order-number counter is also in memory and restarts at `0001` with the database — consistent, because both are reset together.
 - Prices are in a single currency; no tax calculation.
-- Part 2 of the course (expected: splitting into services) should be able to reuse the domain
-  model, which is one reason the domain is kept free of web concerns.
+- The domain model is kept free of web concerns so that business rules can be tested without
+  HTTP or a database, and so the API layer can change without touching them.
