@@ -1,0 +1,96 @@
+# Restaurant Order Manager — Part 1 (Monolith)
+
+A university final-project back end for managing restaurant orders. Staff can maintain a menu,
+place orders with add-ons, apply discounts, and move each order through its lifecycle
+(placed → preparing → ready → served, or cancelled). The kitchen, the customer and an audit
+log are notified of every change.
+
+Part 1 is a **monolith**: one Spring Boot application, one Maven module, one in-memory
+database, deployed as a single JAR.
+
+> **Status:** Step 1 — design only. No code yet.
+
+## Tech stack
+
+| Concern | Choice |
+|---|---|
+| Language | Java 21 |
+| Framework | Spring Boot 3 (Web, Validation, Data JPA) |
+| Build | Maven |
+| Database | H2 (in-memory) |
+| Unit tests | JUnit 5, Mockito |
+| Acceptance tests | Cucumber (Gherkin `.feature` files) |
+| Diagrams | Mermaid (rendered by GitHub / VS Code) |
+
+## Design patterns (9)
+
+Builder · Factory Method · Singleton · Decorator · Facade · State · Strategy · Observer ·
+Repository. See [docs/design-patterns.md](docs/design-patterns.md) for where each one is and
+why it was chosen.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Context & requirements](docs/context-requirements.md) | Problem, actors, FR / NFR |
+| [Use cases](docs/use-cases.md) | UC-1 … UC-8 with main and alternative flows |
+| [Architecture](docs/architecture.md) | Layers, packages, REST API, request flow, test strategy |
+| [Class diagrams](docs/uml/class-diagram.md) | Overview + one diagram per pattern |
+| [Sequence: place order](docs/uml/sequence-place-order.md) | UC-4 end to end |
+| [State diagram](docs/uml/state-diagram.md) | Order lifecycle + transition table |
+| [Use-case diagram](docs/uml/use-case-diagram.md) | Actors and use cases |
+| [Design patterns](docs/design-patterns.md) | Pattern justification |
+| [Prompts log](docs/prompts.md) | AI prompts used in the project |
+| Refactoring summary | *Added in the refactoring step* |
+
+## Planned package structure
+
+```
+com.restaurant.ordermanager
+├── OrderManagerApplication
+├── api/                 Controller layer: MenuController, OrderController, dto/, error/
+├── service/             Service layer: OrderService «Facade», MenuService
+├── domain/
+│   ├── menu/            MenuItem (+ MainDish, Drink, Dessert), MenuItemFactory «Factory»
+│   ├── order/           Order, OrderLine, OrderBuilder «Builder», OrderNumberGenerator «Singleton»
+│   ├── order/state/     OrderState + 5 states «State»
+│   ├── order/addon/     OrderItemComponent, AddOnDecorator + 3 decorators «Decorator»
+│   ├── pricing/         PricingStrategy + 4 strategies, resolver «Strategy»
+│   ├── notification/    OrderEventPublisher, OrderStatusListener + 3 listeners «Observer»
+│   ├── repository/      OrderRepository, MenuItemRepository «Repository» (interfaces)
+│   └── exception/       Domain exceptions
+├── persistence/         JPA implementations of the repository interfaces
+└── config/              SampleMenuLoader (seed data)
+```
+
+See [docs/architecture.md §2](docs/architecture.md#2-package-structure) for the full
+file-level tree, including tests.
+
+## Planned API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/menu?availableOnly=true` | Browse menu |
+| POST | `/api/menu` | Add menu item |
+| PATCH | `/api/menu/{id}/availability` | Enable/disable item |
+| POST | `/api/orders` | Place order |
+| GET | `/api/orders?status=PLACED` | List orders |
+| GET | `/api/orders/{id}` | Order detail |
+| GET | `/api/orders/{id}/notifications` | Notifications sent for an order |
+| POST | `/api/orders/{id}/start-preparing` · `/mark-ready` · `/serve` · `/cancel` | Lifecycle transitions |
+
+## Running (planned, from Step 2)
+
+```bash
+mvn spring-boot:run          # starts on http://localhost:8080
+mvn test                     # unit + acceptance tests
+```
+
+H2 console: `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:orders`).
+
+## Project roadmap
+
+1. **Design** — requirements, use cases, architecture, UML, patterns *(current)*
+2. **v1 code** — implementation, tagged `v1-initial`
+3. **Tests** — JUnit 5 + Mockito unit tests, Cucumber acceptance tests
+4. **Refactor** — improvements with a before/after refactoring summary
