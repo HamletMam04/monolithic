@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: restaurant-order-manager
+
+  # In-memory H2 database. DB_CLOSE_DELAY=-1 keeps it alive for the whole JVM lifetime.
+  datasource:
+    url: jdbc:h2:mem:orders;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      # Create tables from the @Entity classes on start-up, drop them on shutdown.
+      ddl-auto: create-drop
+    # Disable "open session in view": the database session closes when the service method returns.
+    # Controllers therefore only work with already-loaded data (DTOs), which keeps layers honest.
+    open-in-view: false
+    show-sql: false
+
+  # Browser UI for the database at http://localhost:8080/h2-console (JDBC URL above).
+  h2:
+    console:
+      enabled: true

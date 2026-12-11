@@ -30,7 +30,7 @@ classDiagram
     }
     class OrderService {
         <<Facade>>
-        +placeOrder(CreateOrderRequest) Order
+        +placeOrder(PlaceOrderCommand) Order
         +getOrder(Long) Order
         +listOrders(OrderStatus) List~Order~
         +startPreparing(Long) Order
@@ -99,8 +99,8 @@ classDiagram
         +serve() void
         +cancel() void
         +getStatus() OrderStatus
-        ~changeStatus(OrderStatus) void
         -currentState() OrderState
+        -moveTo(OrderStatus) void
     }
     class OrderLine {
         -Long id
@@ -208,15 +208,15 @@ classDiagram
         +markReady() void
         +serve() void
         +cancel() void
-        ~changeStatus(OrderStatus) void
+        -moveTo(OrderStatus) void
     }
     class OrderState {
         <<interface>>
         +status() OrderStatus
-        +startPreparing(Order) void
-        +markReady(Order) void
-        +serve(Order) void
-        +cancel(Order) void
+        +startPreparing() OrderStatus
+        +markReady() OrderStatus
+        +serve() OrderStatus
+        +cancel() OrderStatus
     }
     class PlacedState
     class PreparingState
@@ -234,12 +234,13 @@ classDiagram
     OrderState <|.. CancelledState
     Order ..> OrderStates : currentState()
     OrderStates --> OrderState
-    OrderState ..> Order : changeStatus()
 ```
 
 `OrderState` provides **default methods** that throw `InvalidStateTransitionException`; each
 concrete state overrides only the transitions it allows (e.g. `PlacedState` overrides
-`startPreparing` and `cancel`).
+`startPreparing` and `cancel`). Each allowed action **returns the next status**, and `Order`
+applies it in its private `moveTo()`. Example: `order.serve()` →
+`OrderStates.of(status).serve()` → `ReadyState` returns `SERVED` → `moveTo(SERVED)`.
 
 ## 5. Decorator — add-ons
 
@@ -337,6 +338,7 @@ classDiagram
         +subscribe(OrderStatusListener) void
         +unsubscribe(OrderStatusListener) void
         +publish(OrderStatusChangedEvent) void
+        +listeners() List~OrderStatusListener~
     }
     class OrderStatusListener {
         <<interface>>
@@ -387,7 +389,7 @@ classDiagram
         +save(MenuItem) MenuItem
         +findById(Long) Optional~MenuItem~
         +findAll() List~MenuItem~
-        +findByAvailableTrue() List~MenuItem~
+        +findAvailable() List~MenuItem~
     }
     class JpaOrderRepository {
         -SpringDataOrderJpaRepository jpa

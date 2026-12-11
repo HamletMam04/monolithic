@@ -63,6 +63,7 @@ src/main/java/com/restaurant/ordermanager/
 │   ├── OrderController.java                  /api/orders endpoints
 │   ├── dto/
 │   │   ├── CreateMenuItemRequest.java        (Java records, with Bean Validation)
+│   │   ├── AvailabilityRequest.java
 │   │   ├── MenuItemResponse.java
 │   │   ├── CreateOrderRequest.java
 │   │   ├── OrderLineRequest.java
@@ -75,6 +76,7 @@ src/main/java/com/restaurant/ordermanager/
 │
 ├── service/                                  ── SERVICE LAYER
 │   ├── OrderService.java                     «Facade» for all order use cases
+│   ├── PlaceOrderCommand.java                service-layer input (keeps service independent of api DTOs)
 │   └── MenuService.java                      menu use cases (uses MenuItemFactory)
 │
 ├── domain/                                   ── DOMAIN LAYER
@@ -119,6 +121,7 @@ src/main/java/com/restaurant/ordermanager/
 │   │   ├── OrderRepository.java
 │   │   └── MenuItemRepository.java
 │   └── exception/
+│       ├── ResourceNotFoundException.java    base class → one 404 handler
 │       ├── OrderNotFoundException.java, MenuItemNotFoundException.java
 │       ├── InvalidOrderException.java
 │       └── InvalidStateTransitionException.java
@@ -178,7 +181,9 @@ Step by step:
 1. **HTTP → Controller.** Spring deserialises the JSON body into a `CreateOrderRequest` record.
    `@Valid` triggers Bean Validation (table number range, non-empty lines, quantity ≥ 1).
    Failure → `MethodArgumentNotValidException` → `GlobalExceptionHandler` → **400**.
-2. **Controller → Service.** `OrderController` calls `orderService.placeOrder(request)`.
+2. **Controller → Service.** `OrderController` calls
+   `orderService.placeOrder(request.toCommand())`. The DTO is converted into a service-layer
+   `PlaceOrderCommand` so the service never depends on the API layer above it.
    The controller knows nothing else.
 3. **Service (Facade) orchestrates**, inside one `@Transactional` method:
    1. For each line: `menuItemRepository.findById(id)` → **404** if missing;
@@ -199,7 +204,8 @@ Step by step:
 5. **Controller → HTTP.** `ResponseEntity.created(uri).body(response)` → **201** + JSON.
 
 Status changes (`/start-preparing` etc.) follow the same path, except step 3 becomes:
-load order → `order.startPreparing()` (delegates to its `OrderState`) → save → publish.
+load order → `order.startPreparing()` (asks its `OrderState` for the next status) → save →
+publish. All four transitions share one private `OrderService.changeStatus(id, action)` method.
 An illegal transition throws `InvalidStateTransitionException` → **409**; because the exception
 is thrown before saving, the transaction rolls back and no event is published.
 

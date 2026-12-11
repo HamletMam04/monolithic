@@ -8,7 +8,7 @@ log are notified of every change.
 Part 1 is a **monolith**: one Spring Boot application, one Maven module, one in-memory
 database, deployed as a single JAR.
 
-> **Status:** Step 1 — design only. No code yet.
+> **Status:** Step 2 — v1 code complete and runnable. Tests come in Step 3.
 
 ## Tech stack
 
@@ -79,18 +79,27 @@ file-level tree, including tests.
 | GET | `/api/orders/{id}/notifications` | Notifications sent for an order |
 | POST | `/api/orders/{id}/start-preparing` · `/mark-ready` · `/serve` · `/cancel` | Lifecycle transitions |
 
-## Running (planned, from Step 2)
+## Setup and running
+
+**Prerequisites:** JDK 21 and Maven 3.9+.
 
 ```bash
-mvn spring-boot:run          # starts on http://localhost:8080
-mvn test                     # unit + acceptance tests
+mvn spring-boot:run          # starts on http://localhost:8080 with a sample menu (ids 1–8)
+mvn package                  # builds target/restaurant-order-manager-1.0.0.jar
+java -jar target/restaurant-order-manager-1.0.0.jar
 ```
 
-H2 console: `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:orders`).
+If Maven runs on a newer JDK than 21 (check with `mvn -version`), point it at JDK 21 first, e.g.
+on macOS: `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
+
+- **Try the API:** open [api-demo.http](api-demo.http) in VS Code (REST Client extension) or
+  IntelliJ and send the requests in order. They walk through every use case.
+- **H2 console:** `http://localhost:8080/h2-console`. Use JDBC URL `jdbc:h2:mem:orders`, user `sa` and
+  an empty password.
 
 ## Project roadmap
 
-1. **Design** — requirements, use cases, architecture, UML, patterns *(current)*
-2. **v1 code** — implementation, tagged `v1-initial`
+1. **Design**: requirements, use cases, architecture, UML, patterns ✅
+2. **v1 code**: implementation, tagged `v1-initial` ✅
 3. **Tests** — JUnit 5 + Mockito unit tests, Cucumber acceptance tests
 4. **Refactor** — improvements with a before/after refactoring summary

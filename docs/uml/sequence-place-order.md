@@ -24,7 +24,7 @@ sequenceDiagram
     alt request invalid (no lines, bad table, qty < 1)
         C-->>W: 400 Bad Request
     end
-    C->>S: placeOrder(request)
+    C->>S: placeOrder(request.toCommand())
     activate S
     Note over S: @Transactional begins
 

@@ -6,6 +6,7 @@ was produced, and how the output was reviewed. Prompts are copied verbatim.
 | # | Date | Step | Output |
 |---|---|---|---|
 | 1 | 2026-12-10 | Step 1 — Design | `docs/` design documents + `README.md` |
+| 2 | 2026-12-10 | Step 2 — v1 code | Full Spring Boot application (`pom.xml`, `src/main/**`), `api-demo.http`, doc updates |
 
 ---
 
@@ -66,5 +67,58 @@ Stop after Step 1 and wait for my review. Later steps will be: generate v1 code
 - One REST endpoint per state transition (`/start-preparing`, `/mark-ready`, `/serve`, `/cancel`).
 - Order lines store a price snapshot computed by the decorators.
 - Pricing strategies: STANDARD, HAPPY_HOUR (20 % off drinks), LOYALTY (10 %), BULK (15 % at ≥ 100).
+
+**My review / changes:** _(to fill in after review)_
+
+---
+
+## Entry #2 — Step 2: generate v1 code
+
+**Date:** 2026-12-10
+**Tool / model:** Claude Code (Claude Opus 5.5), VS Code extension
+
+**Prompt (verbatim):**
+
+```text
+go for step 2 "include this prompt"
+```
+
+*(Context: this continued the Step 1 plan in entry #1, "generate v1 code (I'll git tag
+v1-initial)", after I had reviewed the design documents.)*
+
+**Files produced:**
+
+- `pom.xml`: Spring Boot 3.5.8, Java 21, Web, Validation, Data JPA, H2, starter-test
+- `src/main/resources/application.yml`: H2 in-memory, `create-drop`, `open-in-view: false`
+- `src/main/java/com/restaurant/ordermanager/**`, 68 source files across these layers:
+  - `api`: controllers, DTO records, `GlobalExceptionHandler`
+  - `service`: `OrderService` «Facade», `MenuService`, `PlaceOrderCommand`
+  - `domain`: menu «Factory», order «Builder» and «Singleton», state «State», addon «Decorator»,
+    pricing «Strategy», notification «Observer», repository interfaces «Repository», exceptions
+  - `persistence`: JPA adapters
+  - `config`: sample menu loader
+- `api-demo.http`: clickable demo requests covering every use case
+- `.gitignore`
+
+**Verification done by the AI:** the project compiled, the app started, and the API was
+exercised with curl. Checked results:
+
+- Happy-hour order totals 30.00 / 1.00 / 29.00.
+- Bulk order totals 110.00 / 16.50 / 93.50.
+- Loyalty order totals 6.75 / 0.68 / 6.07.
+- Full lifecycle PLACED → PREPARING → READY → SERVED.
+- 409 responses for serve-while-PLACED and cancel-after-SERVED.
+- 400 responses for cheese on a drink, invalid body, unknown enum, unavailable item.
+- 404 for an unknown menu item.
+- Notifications recorded, plus audit and kitchen log lines.
+
+**Deviations from the Step 1 design (docs updated to match):**
+
+- State methods return the next `OrderStatus` instead of calling a package-private
+  `order.changeStatus()`. The states are in a sub-package, so package-private access would not
+  work, and a public setter would let callers bypass the rules.
+- Added `PlaceOrderCommand`, so `OrderService` does not depend on the API-layer DTO.
+- Added `ResourceNotFoundException` as a shared base class, giving one 404 handler.
+- Added `AvailabilityRequest` DTO.
 
 **My review / changes:** _(to fill in after review)_

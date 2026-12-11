@@ -1,0 +1,77 @@
+### Restaurant Order Manager — demo requests
+### Open in VS Code with the "REST Client" extension (or IntelliJ HTTP client) and click "Send Request".
+### Start the app first: mvn spring-boot:run   (the sample menu has ids 1–8)
+
+@base = http://localhost:8080
+
+### UC-3 Browse menu (available items only)
+GET {{base}}/api/menu?availableOnly=true
+
+### UC-1 Add a menu item  (Factory: category DRINK -> Drink subclass, allowed add-ons [LARGE_SIZE])
+POST {{base}}/api/menu
+Content-Type: application/json
+
+{ "name": "Mojito", "category": "DRINK", "price": 5.50 }
+
+### UC-4 Place order  (Decorator: Burger + cheese + large = 12.50; Strategy: HAPPY_HOUR 20 % off drinks)
+### Expected: subtotal 30.00, discount 1.00, total 29.00, status PLACED
+POST {{base}}/api/orders
+Content-Type: application/json
+
+{
+  "tableNumber": 5,
+  "customerName": "Ana",
+  "pricingType": "HAPPY_HOUR",
+  "lines": [
+    { "menuItemId": 1, "quantity": 2, "addOns": ["EXTRA_CHEESE", "LARGE_SIZE"] },
+    { "menuItemId": 4, "quantity": 2 }
+  ]
+}
+
+### State: illegal transition -> 409 Conflict
+POST {{base}}/api/orders/1/serve
+
+### UC-5 Kitchen starts preparing
+POST {{base}}/api/orders/1/start-preparing
+
+### UC-5 Kitchen marks ready
+POST {{base}}/api/orders/1/mark-ready
+
+### UC-6 Waiter serves
+POST {{base}}/api/orders/1/serve
+
+### Observer: notifications recorded for the customer
+GET {{base}}/api/orders/1/notifications
+
+### UC-4 alternative: add-on not allowed (cheese on a drink) -> 400
+POST {{base}}/api/orders
+Content-Type: application/json
+
+{ "tableNumber": 3, "lines": [ { "menuItemId": 4, "quantity": 1, "addOns": ["EXTRA_CHEESE"] } ] }
+
+### UC-4 alternative: invalid request -> 400 listing the fields
+POST {{base}}/api/orders
+Content-Type: application/json
+
+{ "tableNumber": 99, "lines": [] }
+
+### Strategy: BULK, 10 pizzas = 110.00 -> 15 % off = 16.50, total 93.50
+POST {{base}}/api/orders
+Content-Type: application/json
+
+{ "tableNumber": 7, "pricingType": "BULK", "lines": [ { "menuItemId": 2, "quantity": 10 } ] }
+
+### UC-7 Cancel (allowed while PLACED or PREPARING)
+POST {{base}}/api/orders/2/cancel
+
+### UC-2 Make an item unavailable
+PATCH {{base}}/api/menu/4/availability
+Content-Type: application/json
+
+{ "available": false }
+
+### UC-8 List orders by status
+GET {{base}}/api/orders?status=CANCELLED
+
+### UC-8 Order detail
+GET {{base}}/api/orders/1
