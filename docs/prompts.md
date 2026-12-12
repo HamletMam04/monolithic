@@ -70,7 +70,12 @@ Stop after Step 1 and wait for my review. Later steps will be: generate v1 code
 - Order lines store a price snapshot computed by the decorators.
 - Pricing strategies: STANDARD, HAPPY_HOUR (20 % off drinks), LOYALTY (10 %), BULK (15 % at ≥ 100).
 
-**My review / changes:** _(to fill in after review)_
+**My review / changes:** I read through all the design documents before any code was written.
+I agreed with the 9-pattern plan and the layered architecture, and committed the design as the
+first push. After reading the course brief again, I decided to limit the project to **Part 1
+(the monolith) only**. I also set a rule for this log: a prompt is only recorded here when I
+explicitly ask for it to be included. Side questions (e.g. "what is a git tag?", "how do I test
+the app?") are not logged.
 
 ---
 
@@ -123,7 +128,12 @@ exercised with curl. Checked results:
 - Added `ResourceNotFoundException` as a shared base class, giving one 404 handler.
 - Added `AvailabilityRequest` DTO.
 
-**My review / changes:** _(to fill in after review)_
+**My review / changes:** I accepted the deviation from the design (State methods return the
+next status instead of calling a setter). Keeping the status private is the cleaner choice, and
+the docs were updated to match. Before tagging, I asked what a git tag is and why it matters,
+then had the AI create and push the `v1-initial` tag. I also ran the app myself. Opening
+`http://localhost:8080/` showed a Whitelabel 404 page, which is expected: this is a REST API
+with no home page, so I used `/api/menu` and the requests in `api-demo.http` to try it.
 
 ---
 
@@ -170,7 +180,13 @@ really check the values. The change was then reverted.
    while the Cucumber tests' database still holds orders could produce a duplicate order
    number. The singleton test now checks "the next number is one higher" instead.
 
-**My review / changes:** _(to fill in after review)_
+**My review / changes:** I reviewed the test plan and the results (157 passing). The most
+useful outcome was that the Cucumber tests found a real bug in v1: add-ons were applied in a
+random order, so the order-line description changed between runs. I agreed with the fix (an
+`EnumSet` for a fixed order) and the regression test. I also agreed with removing the
+test-only `reset()` from the Singleton. The deliberate-failure check (changing 29.00 to 28.00)
+convinced me the acceptance tests really check the values. I approved the commit and the
+`v1-tested` tag as the starting point for the refactor.
 
 ---
 
@@ -228,4 +244,10 @@ file and tests), `architecture.md` (§4 final request-to-response flow, package 
   received the order. It was corrected: Spring commits, and runs `afterCommit()`, before the
   service call returns.
 
-**My review / changes:** _(to fill in after review)_
+**My review / changes:** I reviewed the six refactorings and the before/after summary. I agree
+that R1 (notifications only after commit) is the most important, because it fixes a real
+correctness problem rather than just tidying code. R6 was backed by measurements (4 queries →
+1) and a test that guards against regression. All 157 original tests still passing was my
+evidence that behaviour did not change. I approved the commit and the `v2-refactored` tag.
+Afterwards I asked for the remaining references to Part 2 to be removed from the docs, because
+my submission covers Part 1 only.

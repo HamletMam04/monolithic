@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Restaurant Order Manager</title>
+  <meta name="description" content="Manage the menu, place orders and follow each order through the kitchen.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b7ff6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8'/%3E%3Cpath d='M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7'/%3E%3Cpath d='m2.1 21.8 6.4-6.3'/%3E%3Cpath d='m19 5-7 7'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <!-- Lucide icons v0.468.0 (ISC licence), vendored so the UI also works offline. -->
+  <script src="vendor/lucide-0.468.0.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" data-icon="utensils-crossed"></div>
+        <div class="brand-text">
+          <div class="brand-name">Order Manager</div>
+          <div class="brand-sub">Restaurant console</div>
+        </div>
+      </div>
+      <nav class="nav">
+        <div class="nav-label">Workspace</div>
+        <a class="nav-link" href="#/dashboard" data-route="dashboard" title="Dashboard"><i data-icon="layout-dashboard"></i><span>Dashboard</span></a>
+        <a class="nav-link" href="#/menu" data-route="menu" title="Menu"><i data-icon="utensils-crossed"></i><span>Menu</span></a>
+        <a class="nav-link" href="#/new-order" data-route="new-order" title="New order"><i data-icon="square-pen"></i><span>New order</span></a>
+        <a class="nav-link" href="#/orders" data-route="orders" title="Orders"><i data-icon="clipboard-list"></i><span>Orders</span></a>
+      </nav>
+      <div class="sidebar-foot" title="API status">
+        <span class="health-dot" id="health-dot"></span>
+        <span id="health-text">Connecting…</span>
+      </div>
+    </aside>
+    <main class="main" id="view" tabindex="-1"></main>
+  </div>
+  <noscript>This application needs JavaScript enabled.</noscript>
+</body>
+</html>

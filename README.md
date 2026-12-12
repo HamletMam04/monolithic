@@ -94,6 +94,36 @@ java -jar target/restaurant-order-manager-1.0.0.jar
 If Maven runs on a newer JDK than 21 (check with `mvn -version`), point it at JDK 21 first, e.g.
 on macOS: `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
 
+## Using the UI
+
+The web UI is served by the same Spring Boot app (no separate front-end build or server).
+
+```bash
+mvn package
+java -jar target/restaurant-order-manager-1.0.0.jar
+# open http://localhost:8080
+```
+
+| Page | What you can do |
+|---|---|
+| Dashboard | Orders by status, kitchen queue with the next action, recent orders, menu stats |
+| Menu | Filter by category / available only, search, add an item, toggle availability |
+| New order | Table, customer, pricing type, lines with quantity and the add-ons each item allows; shows the server's subtotal, discount and total |
+| Orders | Filter by status, open an order by id, run the next lifecycle step from the list |
+| Order detail | Lines and prices, lifecycle progress, only the actions valid for the current status, customer notification log |
+
+Every action shows a loading state and a toast; API errors (validation, 404, 409 invalid
+transition) show the server's `ErrorResponse` message. Kitchen and audit notifications are written to
+the application log (they have no API), so the UI shows the customer notification log only.
+
+The front end is plain HTML/CSS/ES modules in
+[src/main/resources/static](src/main/resources/static): `js/api.js` (REST client),
+`js/domain.js` (enums and transition table mirrored from the Java code), `js/components/`,
+`js/pages/`, `css/`. Lucide icons v0.468.0 are vendored in `static/vendor/`, so the UI also
+works offline.
+
+## Trying the API directly
+
 - **Try the API:** open [api-demo.http](api-demo.http) in VS Code (REST Client extension) or
   IntelliJ and send the requests in order. They walk through every use case.
 - **H2 console:** `http://localhost:8080/h2-console`. Use JDBC URL `jdbc:h2:mem:orders`, user `sa` and
